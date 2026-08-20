@@ -1,0 +1,21 @@
+{
+  "name": "selex-ayuda",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Centro de Ayuda Interactivo de SELEX — monorepo",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev:web": "pnpm --filter @selex/web dev",
+    "dev:cms": "pnpm --filter @selex/cms dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "engines": {
+    "node": ">=18.20.2",
+    "pnpm": "^9 || ^10 || ^11"
+  },
+  "packageManager": "pnpm@11.22.0"
+}

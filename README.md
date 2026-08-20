@@ -1,0 +1,181 @@
+# Centro de Ayuda Interactivo de SELEX
+
+Monorepo del Centro de Ayuda Interactivo de SELEX: un buscador orientado a
+intención, procedimientos, tutoriales, casos frecuentes, exploración visual
+de SELEX (capturas + hotspots) y simulaciones interactivas — **no** una
+digitalización literal de los manuales.
+
+La especificación funcional/UX completa vive en
+[`Estructura_SELEX_v2.md`](Estructura_SELEX_v2.md); la arquitectura técnica
+en [`Arquitectura_Infraestructura_SELEX.md`](Arquitectura_Infraestructura_SELEX.md);
+el comportamiento real de SELEX en
+[`Manual_Administrativo_SELEX.md`](Manual_Administrativo_SELEX.md) y
+[`Manual_Operativo_SELEX.md`](Manual_Operativo_SELEX.md). Ver
+[`CLAUDE.md`](CLAUDE.md) para la jerarquía completa de fuentes y las
+convenciones del proyecto.
+
+## Arquitectura
+
+```text
+apps/web    Next.js (App Router) — frontend público del Centro de Ayuda
+apps/cms    Payload CMS — administración editorial, API REST/GraphQL, sobre PostgreSQL
+
+packages/ui                design system compartido (Tailwind + React)
+packages/simulator-engine  máquinas XState reutilizables para el simulador
+packages/search-client     cliente tipado para Meilisearch
+
+docker-compose.yml   PostgreSQL + Meilisearch + MinIO (infraestructura local)
+```
+
+apps/web consume la API de Payload (apps/cms) y consulta Meilisearch
+directamente desde el buscador. apps/cms reindexa cada `Contenido` en
+Meilisearch al guardarse y guarda los medios (capturas, diagramas, videos)
+en MinIO vía el plugin S3 de Payload.
+
+## Requisitos
+
+- Node.js ≥ 18.20.2 (probado con Node 22 LTS)
+- pnpm (gestionado vía Corepack — ver abajo)
+- Docker Desktop / Docker Engine + Docker Compose v2
+
+## Versiones fijadas del stack
+
+| Paquete | Versión |
+|---|---|
+| Next.js | 15.4.11 |
+| React | 19.2.8 |
+| TypeScript | ^5.9.3 |
+| Tailwind CSS | v4 |
+| TanStack Query | 5.101.4 |
+| XState | 5.32.5 |
+| Payload CMS | 3.88.0 |
+| PostgreSQL | 17 (imagen `postgres:17-alpine`) |
+| Meilisearch | v1.37 |
+| MinIO | imagen oficial `minio/minio` |
+
+Next.js se fijó en la línea 15.4.x (no 16.x) porque, a la fecha, Payload 3
+solo soporta Next 16 contra builds canary; 15.4.11 es la combinación
+estable soportada por `@payloadcms/next@3.88.0`.
+
+## Instalación
+
+```bash
+corepack enable
+corepack prepare pnpm@latest --activate
+pnpm install
+```
+
+Si `pnpm install` se detiene pidiendo aprobar build scripts (`esbuild`,
+`sharp`, `unrs-resolver`), ya están preaprobados en `pnpm-workspace.yaml`
+(`allowBuilds`) — no debería volver a pedirlo.
+
+## Variables de entorno
+
+Copiar los `.env.example` a `.env`:
+
+```bash
+cp .env.example .env
+cp apps/cms/.env.example apps/cms/.env
+cp apps/web/.env.example apps/web/.env
+```
+
+- **`.env`** (raíz): credenciales de los contenedores Docker (Postgres,
+  Meilisearch, MinIO). Estos mismos valores deben coincidir con los que usa
+  `apps/cms/.env` para conectarse a esos servicios.
+- **`apps/cms/.env`**: `DATABASE_URL`, `PAYLOAD_SECRET` (generar uno propio
+  en local, no usar el de ejemplo en ningún entorno compartido) y las
+  variables `S3_*` para MinIO.
+- **`apps/web/.env`**: URL pública de la API de Payload y de Meilisearch.
+
+## Cómo iniciar el proyecto
+
+```bash
+# 1. Levantar la infraestructura (Postgres, Meilisearch, MinIO)
+pnpm docker:up
+
+# 2. Crear el bucket de medios en MinIO (una sola vez)
+docker run --rm --network selex-ayuda_default --entrypoint sh minio/mc:latest \
+  -c "mc alias set local http://minio:9000 <S3_ACCESS_KEY_ID> <S3_SECRET_ACCESS_KEY> && \
+      mc mb -p local/selex-media && mc anonymous set download local/selex-media"
+
+# 3. Levantar el CMS (http://localhost:3001/admin)
+pnpm dev:cms
+
+# 4. Levantar el frontend (http://localhost:3000)
+pnpm dev:web
+```
+
+La primera vez que se abre `/admin` en `apps/cms`, Payload crea el schema
+en PostgreSQL automáticamente y pide crear el primer usuario administrador.
+
+## Cómo detenerlo
+
+```bash
+# Ctrl+C en las terminales de pnpm dev:cms / dev:web
+pnpm docker:down          # detiene los contenedores (conserva los volúmenes)
+docker compose down -v    # además borra los datos persistidos (Postgres/Meilisearch/MinIO)
+```
+
+## URLs locales
+
+| Servicio | URL |
+|---|---|
+| Frontend (apps/web) | http://localhost:3000 |
+| CMS / panel admin (apps/cms) | http://localhost:3001/admin |
+| API REST de Payload | http://localhost:3001/api |
+| API GraphQL de Payload | http://localhost:3001/api/graphql |
+| PostgreSQL | localhost:5432 |
+| Meilisearch | http://localhost:7700 |
+| MinIO (API S3) | http://localhost:9000 |
+| MinIO (consola web) | http://localhost:9001 |
+
+## Comandos frecuentes
+
+```bash
+pnpm dev:web              # Next.js en modo desarrollo (puerto 3000)
+pnpm dev:cms              # Payload en modo desarrollo (puerto 3001)
+pnpm build                # build de producción de todos los paquetes/apps
+pnpm lint                 # eslint en todos los paquetes/apps
+pnpm --filter @selex/web exec tsc --noEmit   # type-check de apps/web
+pnpm --filter @selex/cms exec tsc --noEmit   # type-check de apps/cms
+
+pnpm docker:up             # levanta Postgres + Meilisearch + MinIO
+pnpm docker:down           # detiene los contenedores
+pnpm docker:logs           # sigue los logs de los contenedores
+
+pnpm --filter @selex/cms payload generate:types      # regenera apps/cms/src/payload-types.ts
+pnpm --filter @selex/cms payload generate:importmap  # regenera el importMap del panel admin
+```
+
+## Estructura de carpetas
+
+```text
+Selex/
+├── Manual_Administrativo_SELEX.md   # fuente: comportamiento administrativo real
+├── Manual_Operativo_SELEX.md        # fuente: comportamiento operativo real
+├── Estructura_SELEX_v2.md           # especificación funcional/UX del Centro de Ayuda
+├── Arquitectura_Infraestructura_SELEX.md
+├── CLAUDE.md                        # contexto persistente para Claude Code
+│
+├── apps/
+│   ├── web/     # Next.js — frontend público
+│   └── cms/     # Payload CMS — backend + panel de edición
+│
+├── packages/
+│   ├── ui/                  # design system compartido
+│   ├── simulator-engine/    # máquinas XState del simulador
+│   └── search-client/       # cliente tipado para Meilisearch
+│
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+└── package.json
+```
+
+## Estado actual
+
+Esta es la base técnica del proyecto (monorepo, Docker, apps mínimas
+funcionando de punta a punta). Todavía **no** están implementadas las
+colecciones del modelo de contenido (`Contenido`, `Sección`, `Pantalla`,
+`Hotspot`, `Simulación`, `Relación` — ver sección 15 de
+`Estructura_SELEX_v2.md`), el buscador, los componentes de UI, ni las
+simulaciones. Eso corresponde a la siguiente etapa de desarrollo.

@@ -1,0 +1,17 @@
+{
+  "name": "@selex/search-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "meilisearch": "0.60.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
