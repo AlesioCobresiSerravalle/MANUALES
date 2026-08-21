@@ -65,16 +65,65 @@ Next.js está fijado en la línea **15.4.x**, no 16.x: Payload 3 recién
 soporta Next 16 contra builds canary, y la política del proyecto es evitar
 beta/RC/canary salvo necesidad técnica imprescindible.
 
-## Modelo de datos (aún no implementado)
+## Modelo de datos (implementado)
 
-La sección 15 de `Estructura_SELEX_v2.md` define la entidad `Contenido` (con
-~10 grupos de campos: Identidad, Clasificación, Búsqueda, Capa rápida,
-Procedimiento, Información ampliada, Multimedia, Interactividad, Relaciones,
-Trazabilidad) más las entidades auxiliares `Sección`, `Pantalla`, `Hotspot`,
-`Simulación`, `Relación`. Estas colecciones de Payload **todavía no
-existen** — `apps/cms` solo tiene `Users` y `Media` (el mínimo del
-scaffold). Implementarlas es la siguiente etapa, no parte de la base técnica
-actual.
+`apps/cms/src/collections/` traduce la sección 15 de `Estructura_SELEX_v2.md`
+en 7 colecciones de Payload — `Seccion`, `Pantalla`, `Contenido`, `Hotspot`,
+`Simulacion`, `Relacion`, `ProgresoUsuario` — más el reuso directo de
+`Users`/`Media`. `Contenido` es la entidad central: respuesta rápida,
+tutorial (pasos estructurados, no texto libre) e información ampliada
+conviven en el mismo registro, organizados en tabs dentro del panel
+(Identidad/Clasificación/Búsqueda/Respuesta rápida/Procedimiento/Información
+ampliada/Multimedia/Interactividad/Relaciones/Trazabilidad).
+
+Adaptaciones deliberadas del modelo conceptual a Payload (ver también los
+comentarios en cada archivo de colección):
+
+- **Estado editorial / versión** → `versions: { drafts: true }` nativo de
+  Payload en `Seccion`/`Pantalla`/`Contenido`/`Simulacion`, no un campo
+  `select` propio (así lo pide `Arquitectura_Infraestructura_SELEX.md`).
+- **Ámbito de un `Contenido`** no es campo propio: se deriva de
+  `Contenido.seccion.ambito` para no duplicarlo.
+- **"Manual de origen"** (repetido en el modelo conceptual entre
+  Clasificación y Trazabilidad) se consolidó en un único lugar
+  (`fuenteManual` + `seccionManual`, tab Trazabilidad).
+- **Relaciones entre contenidos** viven solo en la colección `Relacion`
+  (`origen`/`tipo`/`destino`); `Contenido` las expone vía campos `join` de
+  solo lectura (`relacionesSalientes`/`relacionesEntrantes`), evitando
+  mantener el mismo vínculo en dos lugares. `pertenece_a → Sección` no pasa
+  por `Relacion`: ya existe como el campo directo `Contenido.seccion`.
+  `RELATION_TYPES` en `src/fields/enums.ts` es para relaciones
+  contenido↔contenido, no contenido↔sección.
+- Enums compartidos (`CONTENT_TYPES`, `SELEX_ROLES`, `RELATION_TYPES`,
+  `SIMULATION_MODES`, `HOTSPOT_TYPES`, `INTENT_TYPES`, etc.) centralizados
+  en `apps/cms/src/fields/enums.ts` — no redefinir el mismo concepto en más
+  de una colección.
+- `ProgresoUsuario` es un log de eventos append-only (una fila por
+  interacción), no una fila-por-usuario con flags booleanos — más simple y
+  suficiente para "continuar donde dejaste" sin necesitar agregación.
+
+El hook `afterChange`/`afterDelete` de `Contenido`
+(`apps/cms/src/search/syncContenido.ts`) sincroniza solo los documentos
+`_status: 'published'` al índice `contenido` de Meilisearch. Ojo con este
+punto si se usa la Local API de Payload para crear/actualizar `Contenido`
+por script (como en el seed): `draft: false` en `payload.create()`/`update()`
+**no alcanza** para que el doc quede publicado — hay que setear
+`data._status = 'published'` explícitamente, o el documento queda en
+`draft` (y por lo tanto no se indexa).
+
+Seed reproducible del primer caso real ("Caratular un trámite", sourced
+solo de la sección "Caratulación" del Manual Operativo) en
+`apps/cms/src/seed/` — ver README para los comandos. Todo lo que carga el
+seed queda marcado `demo: true`.
+
+## Modelo de contenido pendiente de cargar
+
+Lo que sigue siendo trabajo futuro, no de esta etapa: el resto del
+contenido de los manuales (solo existe el vertical slice de "Caratular un
+trámite" + el stub conceptual "Circuito de un documento"), la interfaz
+pública de `apps/web`, los componentes de `packages/ui`, el simulador
+visual sobre `packages/simulator-engine`, y el ranking/detección de
+intención del buscador (hoy solo hay indexación básica, sin UI).
 
 ## Convenciones y reglas importantes
 

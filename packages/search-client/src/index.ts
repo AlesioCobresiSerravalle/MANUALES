@@ -1,4 +1,4 @@
-import { MeiliSearch } from 'meilisearch'
+import { Meilisearch } from 'meilisearch'
 
 export interface SelexSearchClientOptions {
   host: string
@@ -8,11 +8,11 @@ export interface SelexSearchClientOptions {
 // Cliente tipado para el índice de Meilisearch del Centro de Ayuda
 // (Estructura_SELEX_v2.md sección 5). No confundir con el módulo real
 // de SELEX "Gestión de Búsquedas" (ver Manual Operativo).
-export function createSearchClient(options: SelexSearchClientOptions): MeiliSearch {
-  return new MeiliSearch({
+export function createSearchClient(options: SelexSearchClientOptions): Meilisearch {
+  return new Meilisearch({
     host: options.host,
     apiKey: options.apiKey,
   })
 }
 
-export type { MeiliSearch }
+export type { Meilisearch }

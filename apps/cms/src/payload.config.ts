@@ -8,6 +8,13 @@ import sharp from 'sharp'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { Seccion } from './collections/Seccion'
+import { Pantalla } from './collections/Pantalla'
+import { Contenido } from './collections/Contenido'
+import { Hotspot } from './collections/Hotspot'
+import { Simulacion } from './collections/Simulacion'
+import { Relacion } from './collections/Relacion'
+import { ProgresoUsuario } from './collections/ProgresoUsuario'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -19,7 +26,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media],
+  collections: [Users, Media, Seccion, Pantalla, Contenido, Hotspot, Simulacion, Relacion, ProgresoUsuario],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

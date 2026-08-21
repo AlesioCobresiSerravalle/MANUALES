@@ -32,6 +32,70 @@ directamente desde el buscador. apps/cms reindexa cada `Contenido` en
 Meilisearch al guardarse y guarda los medios (capturas, diagramas, videos)
 en MinIO vía el plugin S3 de Payload.
 
+## Modelo de conocimiento (apps/cms)
+
+Además de `Users` y `Media` (reutilizadas tal cual), `apps/cms` implementa
+el modelo de conocimiento del Centro de Ayuda como colecciones de Payload,
+traducidas de la sección 15 de `Estructura_SELEX_v2.md`:
+
+| Colección | Qué representa |
+|---|---|
+| `secciones` | Módulos reales de SELEX (Trámites, Documentación, etc.) |
+| `pantallas` | Vistas/pantallas reales, agrupadas por sección |
+| `contenidos` | Entidad central: respuesta rápida + tutorial + info ampliada en un único registro reutilizable |
+| `hotspots` | Anotaciones sobre una captura, en coordenadas porcentuales (responsive) |
+| `simulaciones` | Definición versionable de una práctica (estados/acciones/feedback/pistas) que `packages/simulator-engine` interpreta con XState |
+| `relaciones` | Relación tipada entre dos `Contenido` (siguiente acción, requiere, relacionado, etc.) |
+| `progreso-usuarios` | Log de interacciones por usuario ("continuar donde dejaste", sin gamificación) |
+
+Decisiones de adaptación respecto del modelo conceptual (detalladas también
+en `CLAUDE.md`):
+
+- **Estado editorial / versión** → nativos vía `versions: { drafts: true }`
+  de Payload en `secciones`, `pantallas`, `contenidos` y `simulaciones`, en
+  vez de un campo `select` propio.
+- **Ámbito de un `Contenido`** no se duplica como campo — se deriva de
+  `Contenido.seccion.ambito`.
+- **"Manual de origen"**, que el modelo conceptual repetía en Clasificación
+  y en Trazabilidad, se consolidó en un único campo (`fuenteManual` +
+  `seccionManual`, en la tab Trazabilidad).
+- **Relaciones entre contenidos** viven solo en la colección `relaciones`
+  (con `origen`/`destino`/`tipo`); `Contenido` expone campos `join` de solo
+  lectura (`relacionesSalientes`, `relacionesEntrantes`) para verlas sin
+  duplicarlas.
+- **Pasos de un procedimiento**, **estados/acciones/pistas de una
+  simulación** y **hotspots de una pantalla** son siempre arrays
+  estructurados, nunca un bloque de texto único.
+- Todo registro cargado por el seed queda marcado con `demo: true`
+  (visible en la barra lateral del panel) para poder identificarlo y
+  borrarlo sin tocar contenido editorial real.
+
+### Primer caso real: "Caratular un trámite"
+
+Hay un seed reproducible que carga un único caso completo, tomado
+exclusivamente de la sección "Caratulación" de `Manual_Operativo_SELEX.md`
+(más un contenido conceptual mínimo, "Circuito de un documento", para poder
+demostrar relaciones): Sección → Pantalla → Contenido (con sus pasos) →
+Relaciones → Simulación → Hotspots.
+
+```bash
+pnpm --filter @selex/cms seed         # carga (o actualiza) el caso de ejemplo — idempotente
+pnpm --filter @selex/cms seed:reset   # borra solo los registros marcados demo: true
+```
+
+Requiere que Postgres esté arriba (`pnpm docker:up`) y `apps/cms/.env`
+configurado. No modifica contenido editorial real: el reset filtra
+estrictamente por `demo: true`.
+
+### Buscador (integración inicial)
+
+`Contenido` tiene un hook `afterChange`/`afterDelete` que sincroniza los
+documentos **publicados** (`_status: 'published'`) al índice `contenido` de
+Meilisearch (título, descripción, palabras clave, sinónimos, expresiones
+naturales, preguntas frecuentes, tipo, sección). Todavía no hay ranking
+configurado, detección de intención ni interfaz de búsqueda — eso es una
+fase posterior.
+
 ## Requisitos
 
 - Node.js ≥ 18.20.2 (probado con Node 22 LTS)
@@ -83,8 +147,9 @@ cp apps/web/.env.example apps/web/.env
   Meilisearch, MinIO). Estos mismos valores deben coincidir con los que usa
   `apps/cms/.env` para conectarse a esos servicios.
 - **`apps/cms/.env`**: `DATABASE_URL`, `PAYLOAD_SECRET` (generar uno propio
-  en local, no usar el de ejemplo en ningún entorno compartido) y las
-  variables `S3_*` para MinIO.
+  en local, no usar el de ejemplo en ningún entorno compartido), las
+  variables `S3_*` para MinIO y `MEILISEARCH_HOST`/`MEILISEARCH_API_KEY`
+  para la indexación de `Contenido`.
 - **`apps/web/.env`**: URL pública de la API de Payload y de Meilisearch.
 
 ## Cómo iniciar el proyecto
@@ -145,7 +210,25 @@ pnpm docker:logs           # sigue los logs de los contenedores
 
 pnpm --filter @selex/cms payload generate:types      # regenera apps/cms/src/payload-types.ts
 pnpm --filter @selex/cms payload generate:importmap  # regenera el importMap del panel admin
+
+pnpm --filter @selex/cms seed         # carga el caso de ejemplo "Caratular un trámite"
+pnpm --filter @selex/cms seed:reset   # borra solo los datos marcados demo: true
 ```
+
+### Inspeccionar los datos
+
+- **Panel de Payload:** http://localhost:3001/admin (crear el primer
+  usuario la primera vez). Cada colección del modelo de conocimiento
+  aparece en el Dashboard.
+- **API REST:** por ejemplo,
+  `curl "http://localhost:3001/api/contenidos?where[slug][equals]=caratular-un-tramite&depth=2"`
+  devuelve el contenido con sus relaciones (`seccion`, `pantalla`,
+  `hotspotsRelacionados`, `simulacionesRelacionadas`, `relacionesSalientes`)
+  ya resueltas.
+- **Postgres directo:**
+  `docker compose exec postgres psql -U selex -d selex_cms -c "\dt"`.
+- **Meilisearch:**
+  `curl -H "Authorization: Bearer $MEILISEARCH_API_KEY" "http://localhost:7700/indexes/contenido/search" -d '{"q":"caratular"}'`.
 
 ## Estructura de carpetas
 
@@ -173,9 +256,14 @@ Selex/
 
 ## Estado actual
 
-Esta es la base técnica del proyecto (monorepo, Docker, apps mínimas
-funcionando de punta a punta). Todavía **no** están implementadas las
-colecciones del modelo de contenido (`Contenido`, `Sección`, `Pantalla`,
-`Hotspot`, `Simulación`, `Relación` — ver sección 15 de
-`Estructura_SELEX_v2.md`), el buscador, los componentes de UI, ni las
-simulaciones. Eso corresponde a la siguiente etapa de desarrollo.
+El modelo de conocimiento (7 colecciones + reuso de `Users`/`Media`) está
+implementado, persistido en PostgreSQL y verificado de punta a punta con un
+primer caso real ("Caratular un trámite") vía seed, panel de Payload, API
+REST y el índice de Meilisearch.
+
+Todavía **no** están implementados: la interfaz pública de `apps/web`
+(Home, buscador, tutoriales, exploradores), los componentes de
+`packages/ui`, el simulador visual (`packages/simulator-engine` solo tiene
+el placeholder), el ranking/detección de intención del buscador, ni la
+carga del resto del contenido de los manuales. Eso corresponde a las
+siguientes etapas.

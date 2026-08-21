@@ -13,9 +13,12 @@
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
     "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
-    "start": "cross-env NODE_OPTIONS=--no-deprecation next start"
+    "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
+    "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/index.ts",
+    "seed:reset": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/reset.ts"
   },
   "dependencies": {
+    "@selex/search-client": "workspace:*",
     "@payloadcms/db-postgres": "3.88.0",
     "@payloadcms/next": "3.88.0",
     "@payloadcms/richtext-lexical": "3.88.0",
@@ -38,6 +41,7 @@
     "eslint": "^9.16.0",
     "eslint-config-next": "15.4.11",
     "prettier": "^3.4.2",
+    "tsx": "4.23.12",
     "typescript": "^5.9.3"
   },
   "engines": {
