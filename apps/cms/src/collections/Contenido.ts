@@ -11,6 +11,7 @@ import {
 } from '../fields/enums'
 import { slugifyHook } from '../fields/slugify'
 import { demoFlagField } from '../fields/demoFlag'
+import { publishedOrLoggedIn } from '../access/publishedOrLoggedIn'
 import { removeContenidoFromMeilisearch, syncContenidoToMeilisearch } from '../search/syncContenido'
 
 // Entidad central del modelo de conocimiento (Estructura_SELEX_v2.md,
@@ -31,7 +32,7 @@ export const Contenido: CollectionConfig = {
       'Unidad de conocimiento reutilizable (respuesta rápida + tutorial + info ampliada conviven en el mismo registro — sección 1 de la Estructura v2, "una única fuente de contenido").',
   },
   access: {
-    read: () => true,
+    read: publishedOrLoggedIn,
   },
   versions: {
     // "Estado editorial" y "versión" del modelo conceptual (sección 15,
@@ -252,6 +253,12 @@ export const Contenido: CollectionConfig = {
               type: 'join',
               collection: 'relaciones',
               on: 'origen',
+              // Los campos `join` tienen su propio maxDepth (default 1),
+              // independiente del `depth` de la query externa: con 1 no
+              // alcanza para poblar Relacion.destino (necesita un hop
+              // más). Sin esto, el frontend público recibe solo el ID de
+              // destino y no puede armar NextActions con título/slug reales.
+              maxDepth: 2,
               admin: {
                 description:
                   'Relaciones que salen de este contenido (requisito previo, siguiente acción, relacionado, etc.). Se administran desde la colección Relacion, no acá — evita duplicar el mismo vínculo en dos lugares.',
@@ -262,6 +269,7 @@ export const Contenido: CollectionConfig = {
               type: 'join',
               collection: 'relaciones',
               on: 'destino',
+              maxDepth: 2,
               admin: {
                 description: 'Relaciones que apuntan hacia este contenido desde otros.',
               },

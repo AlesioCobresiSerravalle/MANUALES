@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { ESTADO_VIGENCIA_OPTIONS } from '../fields/enums'
 import { slugifyHook } from '../fields/slugify'
 import { demoFlagField } from '../fields/demoFlag'
+import { publishedOrLoggedIn } from '../access/publishedOrLoggedIn'
 
 // Pantalla o vista real de SELEX. La captura queda desacoplada del texto
 // (sección 8 "Mantenimiento" de la Estructura v2): se referencia vía Media,
@@ -19,7 +20,7 @@ export const Pantalla: CollectionConfig = {
     description: 'Pantallas/vistas reales de SELEX, agrupadas por Sección.',
   },
   access: {
-    read: () => true,
+    read: publishedOrLoggedIn,
   },
   versions: {
     drafts: true,

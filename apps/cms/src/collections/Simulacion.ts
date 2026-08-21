@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { NIVEL_DIFICULTAD_OPTIONS, SIMULATION_MODES, TIPO_ERROR_OPTIONS } from '../fields/enums'
 import { slugifyHook } from '../fields/slugify'
 import { demoFlagField } from '../fields/demoFlag'
+import { publishedOrLoggedIn } from '../access/publishedOrLoggedIn'
 
 // Definición versionable de una práctica interactiva (sección 9.2 de la
 // Estructura v2: escenario → estado inicial → objetivo → acciones →
@@ -20,7 +21,7 @@ export const Simulacion: CollectionConfig = {
     defaultColumns: ['nombre', 'modo', 'contenidoRelacionado', '_status'],
   },
   access: {
-    read: () => true,
+    read: publishedOrLoggedIn,
   },
   versions: {
     drafts: true,

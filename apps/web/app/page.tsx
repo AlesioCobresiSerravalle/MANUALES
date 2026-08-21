@@ -1,103 +1,134 @@
-import Image from "next/image";
+import { CommonCaseCard, QuickActionCard } from "@selex/ui";
+import Link from "next/link";
 
-export default function Home() {
+import { HomeSearchHero } from "@/components/home-search-hero";
+import { deriveExampleQueries } from "@/lib/example-queries";
+import { fetchContenidosPorTipo, fetchSecciones } from "@/lib/payload";
+import type { ContenidoPublic, SeccionPublic } from "@/lib/payload";
+import { visibleQuickActions } from "@/lib/quick-actions";
+
+export const revalidate = 30;
+
+async function settle<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise;
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage() {
+  const [secciones, casosOperacion, casosProblema] = await Promise.all([
+    settle(fetchSecciones()),
+    settle(fetchContenidosPorTipo(["tutorial", "operacion_frecuente"], 6)),
+    settle(fetchContenidosPorTipo(["problema_frecuente"], 6)),
+  ]);
+
+  const seccionesData: SeccionPublic[] = secciones ?? [];
+  const operacionesData: ContenidoPublic[] = casosOperacion ?? [];
+  const problemasData: ContenidoPublic[] = casosProblema ?? [];
+  const cmsUnavailable = secciones === null && casosOperacion === null && casosProblema === null;
+
+  const exampleQueries = deriveExampleQueries(operacionesData);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      {cmsUnavailable && (
+        <div role="alert" className="mb-8 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          El contenido del Centro de Ayuda no está disponible en este momento. Podés seguir usando el buscador.
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      )}
+
+      {/* B. Buscador principal */}
+      <section className="mx-auto max-w-2xl text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">¿Qué necesitás hacer?</h1>
+        <div className="mt-5 text-left">
+          <HomeSearchHero exampleQueries={exampleQueries} />
+        </div>
+      </section>
+
+      {/* C. Accesos rápidos */}
+      <section aria-label="Accesos rápidos" className="mt-14">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleQuickActions().map((action) => (
+            <QuickActionCard
+              key={action.title}
+              title={action.title}
+              description={action.description}
+              icon={action.icon}
+              href={`/resultados?q=${encodeURIComponent(action.query)}`}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* D. Casos frecuentes */}
+      <section id="casos-frecuentes" className="mt-14 scroll-mt-20">
+        <h2 className="text-lg font-semibold text-slate-900">Casos frecuentes</h2>
+        <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-600">Quiero hacer algo</p>
+            <div className="space-y-2">
+              {operacionesData.length > 0 ? (
+                operacionesData.map((contenido) => (
+                  <CommonCaseCard
+                    key={contenido.id}
+                    kind="operacion"
+                    title={contenido.titulo}
+                    description={contenido.descripcion ?? undefined}
+                    href={`/ayuda/${contenido.slug}`}
+                  />
+                ))
+              ) : (
+                <p className="text-sm text-slate-500">Todavía no hay casos cargados en esta categoría.</p>
+              )}
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-600">Algo salió mal</p>
+            <div className="space-y-2">
+              {problemasData.length > 0 ? (
+                problemasData.map((contenido) => (
+                  <CommonCaseCard
+                    key={contenido.id}
+                    kind="problema"
+                    title={contenido.titulo}
+                    description={contenido.descripcion ?? undefined}
+                    href={`/ayuda/${contenido.slug}`}
+                  />
+                ))
+              ) : (
+                <p className="text-sm text-slate-500">Todavía no hay casos cargados en esta categoría.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* F. Explorar SELEX — data-driven desde Seccion, sin hardcodear módulos */}
+      <section id="explorar-selex" className="mt-14 scroll-mt-20">
+        <h2 className="text-lg font-semibold text-slate-900">Explorar SELEX</h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {seccionesData.length > 0 ? (
+            seccionesData.map((seccion) => (
+              <QuickActionCard
+                key={seccion.id}
+                title={seccion.nombre}
+                description={seccion.descripcion ?? undefined}
+                href={`/resultados?q=${encodeURIComponent(seccion.nombre)}`}
+              />
+            ))
+          ) : (
+            <p className="text-sm text-slate-500">
+              Todavía no hay secciones cargadas. Podés revisar el{" "}
+              <Link href="/resultados?q=caratular" className="underline">
+                caso de ejemplo
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

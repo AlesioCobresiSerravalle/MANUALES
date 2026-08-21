@@ -8,13 +8,20 @@
   "scripts": {
     "lint": "eslint ."
   },
+  "dependencies": {
+    "@tanstack/react-query": "5.101.4"
+  },
   "peerDependencies": {
+    "next": "^15.4.11",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.6",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "eslint": "^9.16.0",
+    "eslint-config-next": "15.4.11",
     "typescript": "^5.9.3"
   }
 }

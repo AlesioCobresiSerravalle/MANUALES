@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { AMBITO_OPTIONS } from '../fields/enums'
 import { slugifyHook } from '../fields/slugify'
 import { demoFlagField } from '../fields/demoFlag'
+import { publishedOrLoggedIn } from '../access/publishedOrLoggedIn'
 
 // Sección real de SELEX (uno de los ocho módulos reales — Estructura v2
 // sección 3 "Arquitectura de conocimiento" y sección 10). El "estado
@@ -24,7 +25,7 @@ export const Seccion: CollectionConfig = {
   // Media), escritura restringida a usuarios autenticados por el
   // control de acceso por defecto de Payload.
   access: {
-    read: () => true,
+    read: publishedOrLoggedIn,
   },
   versions: {
     drafts: true,

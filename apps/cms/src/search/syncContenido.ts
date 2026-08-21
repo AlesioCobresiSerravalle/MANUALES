@@ -19,6 +19,7 @@ function getClient() {
 type ContenidoDoc = {
   id: string | number
   titulo?: string | null
+  slug?: string | null
   descripcion?: string | null
   palabrasClave?: string[] | null
   sinonimos?: string[] | null
@@ -58,6 +59,7 @@ export const syncContenidoToMeilisearch: CollectionAfterChangeHook<ContenidoDoc>
     {
       id: doc.id,
       titulo: doc.titulo ?? '',
+      slug: doc.slug ?? '',
       descripcion: doc.descripcion ?? '',
       palabrasClave: doc.palabrasClave ?? [],
       sinonimos: doc.sinonimos ?? [],

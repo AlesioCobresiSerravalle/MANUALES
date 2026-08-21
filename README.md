@@ -150,7 +150,13 @@ cp apps/web/.env.example apps/web/.env
   en local, no usar el de ejemplo en ningún entorno compartido), las
   variables `S3_*` para MinIO y `MEILISEARCH_HOST`/`MEILISEARCH_API_KEY`
   para la indexación de `Contenido`.
-- **`apps/web/.env`**: URL pública de la API de Payload y de Meilisearch.
+- **`apps/web/.env`**: `CMS_URL` y las credenciales de Meilisearch —
+  ambas **server-only** (sin prefijo `NEXT_PUBLIC_`): el navegador nunca
+  las recibe, ni siquiera dentro del bundle de JS. `MEILISEARCH_API_KEY`
+  debe ser la "Default Search API Key" (permiso `search` únicamente), no
+  la master key — Meilisearch la genera sola al arrancar con
+  `MEILI_MASTER_KEY` seteada; se obtiene con
+  `curl http://127.0.0.1:7700/keys -H "Authorization: Bearer <MEILI_MASTER_KEY>"`.
 
 ## Cómo iniciar el proyecto
 
@@ -254,16 +260,70 @@ Selex/
 └── package.json
 ```
 
+## Primera experiencia pública (apps/web)
+
+`apps/web` ya tiene un recorrido real de punta a punta contra datos vivos
+de Payload y Meilisearch — nada hardcodeado:
+
+```text
+Home (¿Qué necesitás hacer?)
+  → SearchBar (autocompletado contra Meilisearch)
+  → /resultados?q=... (resultado más probable + alternativos)
+  → /ayuda/[slug] (respuesta rápida, procedimiento, info ampliada, relaciones)
+```
+
+**Layout y Home** — header institucional pequeño (Inicio / Casos
+frecuentes / Explorar SELEX / buscador), siguiendo la sección 3-4 de la
+Estructura v2. La Home es data-driven: "Explorar SELEX" sale de la
+colección `secciones`, "Casos frecuentes" sale de `contenidos` reales
+(sin inventar casos si una categoría todavía no tiene contenido — se
+muestra un estado vacío honesto), y las 3 sugerencias de búsqueda se
+derivan de `expresionesNaturales`/`preguntasFrecuentes` del contenido
+real. Los accesos rápidos (Trámites, Documentación, Pases y asignaciones,
+Búsquedas, Analíticas, Administración) son la lista curada de la sección
+4.C de la Estructura v2 — no es 1:1 con `secciones` ("Pases y
+asignaciones" cruza dos módulos) — y degradan a una búsqueda por esa
+palabra clave mientras no exista un explorador por sección. Administración
+queda oculta hasta que exista autenticación real con rol.
+
+**Cliente de Payload** (`apps/web/lib/payload/`) — capa tipada y
+centralizada (`fetchContenidoBySlug`, `fetchSecciones`,
+`fetchContenidosPorTipo`), con una excepción propia
+(`PayloadFetchError`) para poder distinguir "servicio no disponible" de
+"no existe" en la UI. Solo puede ver contenido publicado: `apps/cms`
+tiene un control de acceso (`publishedOrLoggedIn`) que oculta los drafts
+a cualquier request sin sesión — verificado manualmente forzando un
+documento a `draft` y confirmando que desaparece tanto de la API como de
+`/ayuda/[slug]` (404, no error interno).
+
+**Búsqueda segura** — el navegador nunca habla con Meilisearch
+directamente. `SearchBar` llama a `/api/search` (route handler de
+`apps/web`), que es el único lugar con la API key de Meilisearch — y es
+la "Default Search API Key" (permiso único: `search`), no la master key.
+`packages/search-client` expone `searchContenidos()` tipado sobre el
+índice `contenido`.
+
+**Componentes** (`packages/ui`) — `SearchBar` (combobox accesible:
+flechas/Enter/Escape, debounce + cancelación vía TanStack Query),
+`SearchSuggestion`, `QuickAnswer`, `TutorialHeader`, `TutorialStep`,
+`VerificationBlock`, `QuickActionCard`, `CommonCaseCard`, `AdvancedInfo`
+(colapsable, `<details>` nativo), `RelatedAction`, `NextActions`,
+`Breadcrumb`, `SourceReference`, `ContinueCard` (preparado, sin usar
+todavía — no hay progreso real sin autenticación pública), y un
+renderer propio de richText Lexical (`RichText`) para no traer el
+paquete completo de edición al frontend público.
+
 ## Estado actual
 
-El modelo de conocimiento (7 colecciones + reuso de `Users`/`Media`) está
-implementado, persistido en PostgreSQL y verificado de punta a punta con un
-primer caso real ("Caratular un trámite") vía seed, panel de Payload, API
-REST y el índice de Meilisearch.
+Modelo de conocimiento + primera experiencia pública funcionando de
+punta a punta contra datos reales, verificado visualmente (desktop/
+tablet/mobile, navegación por teclado) y técnicamente (type-check, lint,
+build de ambas apps, control de acceso a drafts).
 
-Todavía **no** están implementados: la interfaz pública de `apps/web`
-(Home, buscador, tutoriales, exploradores), los componentes de
-`packages/ui`, el simulador visual (`packages/simulator-engine` solo tiene
-el placeholder), el ranking/detección de intención del buscador, ni la
-carga del resto del contenido de los manuales. Eso corresponde a las
-siguientes etapas.
+Todavía **no** están implementados: el simulador visual
+(`packages/simulator-engine` solo tiene el placeholder), el editor visual
+de hotspots, los exploradores completos por sección con capturas, el
+ranking/detección de intención avanzada del buscador, autenticación
+pública real, y la carga del resto del contenido de los manuales (solo
+existe el vertical slice de "Caratular un trámite"). Eso corresponde a
+las siguientes etapas.

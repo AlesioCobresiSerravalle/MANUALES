@@ -45,21 +45,30 @@ resolverlos por inferencia propia.
 Monorepo pnpm. Ver `README.md` para instalación/comandos/versiones exactas.
 
 - **`apps/web`** — Next.js 15.4 (App Router) + TypeScript + Tailwind v4 +
-  TanStack Query + XState. Frontend público. Consume la API de Payload y
-  Meilisearch directamente.
+  TanStack Query + XState. Frontend público. Home (`/`), resultados de
+  búsqueda (`/resultados`) y contenido dinámico (`/ayuda/[slug]`)
+  implementados y consumiendo Payload/Meilisearch reales — ver sección
+  "Primera experiencia pública" más abajo.
 - **`apps/cms`** — Payload CMS 3.88 sobre PostgreSQL (adaptador
   `@payloadcms/db-postgres`), medios en MinIO vía `@payloadcms/storage-s3`.
   Panel de administración editorial. Corre en el puerto 3001 (apps/web usa
   el 3000).
-- **`packages/ui`** — design system compartido (componentes catalogados en
-  sección 16 de la Estructura v2: `QuickAnswer`, `TutorialStep`,
-  `InteractiveScreenshot`, `SimulatorShell`, etc. — todavía no implementados).
+- **`packages/ui`** — design system compartido. Componentes de la sección
+  16 de la Estructura v2 ya implementados: `SearchBar`, `SearchSuggestion`,
+  `QuickAnswer`, `TutorialHeader`, `TutorialStep`, `VerificationBlock`,
+  `QuickActionCard`, `CommonCaseCard`, `AdvancedInfo`, `RelatedAction`,
+  `NextActions`, `Breadcrumb`, `SourceReference`, `ContinueCard` (más
+  `RichText`, renderer propio de Lexical). Pendientes:
+  `InteractiveScreenshot`, `SimulatorShell`/`SimulatorScreen`/
+  `SimulatorFeedback`, `DiagnosticFlow`, `ProgressIndicator`,
+  `SectionExplorer`.
 - **`packages/simulator-engine`** — máquinas XState reutilizables para el
   simulador (sección 9 de la Estructura v2: un único motor con niveles de
   asistencia guiado/asistido/práctica libre, no tres motores separados).
-- **`packages/search-client`** — cliente tipado para Meilisearch. No
-  confundir con el módulo real de SELEX "Gestión de Búsquedas" (ver regla de
-  nombres más abajo).
+  Todavía solo placeholder.
+- **`packages/search-client`** — cliente tipado para Meilisearch
+  (`createSearchClient`, `searchContenidos`). No confundir con el módulo
+  real de SELEX "Gestión de Búsquedas" (ver regla de nombres más abajo).
 
 Next.js está fijado en la línea **15.4.x**, no 16.x: Payload 3 recién
 soporta Next 16 contra builds canary, y la política del proyecto es evitar
@@ -116,14 +125,40 @@ solo de la sección "Caratulación" del Manual Operativo) en
 `apps/cms/src/seed/` — ver README para los comandos. Todo lo que carga el
 seed queda marcado `demo: true`.
 
-## Modelo de contenido pendiente de cargar
+## Primera experiencia pública (apps/web) — implementada
 
-Lo que sigue siendo trabajo futuro, no de esta etapa: el resto del
-contenido de los manuales (solo existe el vertical slice de "Caratular un
-trámite" + el stub conceptual "Circuito de un documento"), la interfaz
-pública de `apps/web`, los componentes de `packages/ui`, el simulador
-visual sobre `packages/simulator-engine`, y el ranking/detección de
-intención del buscador (hoy solo hay indexación básica, sin UI).
+Recorrido real de punta a punta: Home → `SearchBar` (autocompletado) →
+`/resultados?q=` → `/ayuda/[slug]`, todo contra Payload/Meilisearch reales,
+sin contenido hardcodeado. Detalle completo en el README ("Primera
+experiencia pública"). Puntos técnicos a tener presentes:
+
+- **Acceso público vs. drafts**: `apps/cms/src/access/publishedOrLoggedIn.ts`
+  es el control de acceso de `Seccion`/`Pantalla`/`Contenido`/`Simulacion`
+  (las 4 colecciones con `versions.drafts`): sin sesión, solo `_status:
+  published`. Antes de esto, `access.read: () => true` exponía drafts
+  públicamente — si se agrega una colección nueva con drafts, aplicar el
+  mismo control, no `() => true` a secas.
+- **`maxDepth` de los campos `join`**: cada campo `type: 'join'` tiene su
+  propio `maxDepth` (default 1), independiente del `depth` de la query
+  externa. `Contenido.relacionesSalientes`/`relacionesEntrantes` necesitan
+  `maxDepth: 2` para que `Relacion.destino`/`origen` vengan poblados con
+  título/slug (si no, el frontend solo recibe el ID numérico). Si se
+  agregan más join fields que el frontend necesite poblar en profundidad,
+  revisar este mismo punto.
+- **Búsqueda nunca en el cliente**: `apps/web/app/api/search/route.ts` es
+  el único lugar que habla con Meilisearch desde `apps/web`; usa la
+  "Default Search API Key" (`search` únicamente), no la master key, y
+  ninguna variable de Meilisearch lleva prefijo `NEXT_PUBLIC_`.
+- **Payload solo en el servidor**: `apps/web/lib/payload/` se llama desde
+  Server Components / route handlers, nunca desde componentes cliente.
+
+Sigue pendiente, no de esta etapa: el resto del contenido de los manuales
+(solo existe el vertical slice de "Caratular un trámite" + el stub
+conceptual "Circuito de un documento"), el simulador visual, el editor de
+hotspots, los exploradores completos por sección con capturas, el
+ranking/detección de intención avanzada del buscador, y autenticación
+pública real (sin eso, "Continuar" y "Administración" quedan
+preparados pero ocultos).
 
 ## Convenciones y reglas importantes
 
@@ -152,6 +187,12 @@ intención del buscador (hoy solo hay indexación básica, sin UI).
 
 ## Reglas de trabajo en este repo
 
+- **Nunca ejecutar `git push`, modificar remotes, crear repositorios,
+  publicar contenido, desplegar servicios, subir archivos, ni realizar
+  ninguna acción externa sin autorización explícita del usuario en el
+  chat.** Los commits locales como checkpoint sí están permitidos; el push
+  requiere pedirlo y esperar confirmación cada vez, incluso si ya se
+  autorizó un push anterior.
 - No borrar ni modificar los 4 `.md` fuente de la raíz — son documentación
   fuente, no la interfaz de navegación de la app.
 - No introducir versiones beta/RC/canary/nightly del stack salvo necesidad
